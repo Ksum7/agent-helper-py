@@ -37,6 +37,8 @@ dependencies = [
     "openpyxl>=3.1.0",
     # WebSockets
     "websockets>=13.1",
+    # Observability
+    "langfuse>=3.0.0",
 ]
 
 [project.optional-dependencies]

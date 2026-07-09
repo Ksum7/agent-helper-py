@@ -29,6 +29,9 @@ stringData:
   JWT_EXPIRES_DAYS: {{ .Values.app.jwtExpiresDays | quote }}
   SANDBOX_URL: {{ .Values.app.sandboxUrl | quote }}
   SEARCH_API_KEY: {{ .Values.app.searchApiKey | quote }}
+  LANGFUSE_HOST: "http://langfuse-web:{{ .Values.langfuse.web.port }}"
+  LANGFUSE_PUBLIC_KEY: {{ .Values.langfuse.init.projectPublicKey | quote }}
+  LANGFUSE_SECRET_KEY: {{ .Values.langfuse.init.projectSecretKey | quote }}
 ---
 apiVersion: apps/v1
 kind: Deployment

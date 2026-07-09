@@ -1,8 +1,9 @@
+from langchain.agents import create_agent
 from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
-from langgraph.prebuilt import create_react_agent
 
 from src.config import settings
+from src.llm.callbacks import get_langfuse_handlers
 
 
 def create_chat_agent(tools: list[BaseTool], system_prompt: str):
@@ -14,6 +15,7 @@ def create_chat_agent(tools: list[BaseTool], system_prompt: str):
         temperature=0.3,
         max_tokens=3000,
         streaming=True,
+        callbacks=get_langfuse_handlers(),
     )
 
-    return create_react_agent(model, tools, prompt=system_prompt)
+    return create_agent(model, tools, system_prompt=system_prompt)

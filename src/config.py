@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     # Web search
     SEARCH_API_KEY: str = ""
 
+    # Langfuse (observability)
+    LANGFUSE_PUBLIC_KEY: str = ""
+    LANGFUSE_SECRET_KEY: str = ""
+    LANGFUSE_HOST: str = ""
+
     @property
     def redis_url(self) -> str:
         auth = f":{self.REDIS_PASSWORD}@" if self.REDIS_PASSWORD else ""

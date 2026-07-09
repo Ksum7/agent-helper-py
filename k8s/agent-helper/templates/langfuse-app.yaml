@@ -1,0 +1,150 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: langfuse-env
+type: Opaque
+stringData:
+  DATABASE_URL: "postgresql://{{ .Values.langfuse.postgres.user }}:{{ .Values.langfuse.postgres.password }}@langfuse-postgres:5432/{{ .Values.langfuse.postgres.database }}"
+  SALT: {{ .Values.langfuse.salt | quote }}
+  ENCRYPTION_KEY: {{ .Values.langfuse.encryptionKey | quote }}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_URL: "clickhouse://langfuse-clickhouse:9000"
+  CLICKHOUSE_MIGRATION_URL: "clickhouse://langfuse-clickhouse:9000"
+  CLICKHOUSE_USER: {{ .Values.langfuse.clickhouse.user | quote }}
+  CLICKHOUSE_PASSWORD: {{ .Values.langfuse.clickhouse.password | quote }}
+  REDIS_HOST: "langfuse-redis"
+  REDIS_PORT: "6379"
+  REDIS_AUTH: {{ .Values.langfuse.redis.password | quote }}
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: "langfuse"
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: "auto"
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: {{ .Values.langfuse.minio.rootUser | quote }}
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: {{ .Values.langfuse.minio.rootPassword | quote }}
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: "http://langfuse-minio:9000"
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: "events/"
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: "langfuse"
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: "auto"
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: {{ .Values.langfuse.minio.rootUser | quote }}
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: {{ .Values.langfuse.minio.rootPassword | quote }}
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: "http://langfuse-minio:9000"
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: "media/"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse-worker
+  labels:
+    {{- include "agent-helper.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: langfuse-worker
+  template:
+    metadata:
+      labels:
+        app: langfuse-worker
+    spec:
+      containers:
+        - name: langfuse-worker
+          image: {{ .Values.langfuse.worker.image }}
+          envFrom:
+            - secretRef:
+                name: langfuse-env
+          ports:
+            - containerPort: {{ .Values.langfuse.worker.port }}
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: {{ .Values.langfuse.worker.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: {{ .Values.langfuse.worker.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse-worker
+spec:
+  selector:
+    app: langfuse-worker
+  ports:
+    - port: {{ .Values.langfuse.worker.port }}
+      targetPort: {{ .Values.langfuse.worker.port }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse-web
+  labels:
+    {{- include "agent-helper.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: langfuse-web
+  template:
+    metadata:
+      labels:
+        app: langfuse-web
+    spec:
+      containers:
+        - name: langfuse-web
+          image: {{ .Values.langfuse.web.image }}
+          envFrom:
+            - secretRef:
+                name: langfuse-env
+          env:
+            - name: NEXTAUTH_URL
+              value: "http://langfuse-web:{{ .Values.langfuse.web.port }}"
+            - name: NEXTAUTH_SECRET
+              value: {{ .Values.langfuse.nextauthSecret | quote }}
+            - name: LANGFUSE_INIT_ORG_ID
+              value: {{ .Values.langfuse.init.orgId | quote }}
+            - name: LANGFUSE_INIT_ORG_NAME
+              value: {{ .Values.langfuse.init.orgName | quote }}
+            - name: LANGFUSE_INIT_PROJECT_ID
+              value: {{ .Values.langfuse.init.projectId | quote }}
+            - name: LANGFUSE_INIT_PROJECT_NAME
+              value: {{ .Values.langfuse.init.projectName | quote }}
+            - name: LANGFUSE_INIT_PROJECT_PUBLIC_KEY
+              value: {{ .Values.langfuse.init.projectPublicKey | quote }}
+            - name: LANGFUSE_INIT_PROJECT_SECRET_KEY
+              value: {{ .Values.langfuse.init.projectSecretKey | quote }}
+            - name: LANGFUSE_INIT_USER_EMAIL
+              value: {{ .Values.langfuse.init.userEmail | quote }}
+            - name: LANGFUSE_INIT_USER_NAME
+              value: {{ .Values.langfuse.init.userName | quote }}
+            - name: LANGFUSE_INIT_USER_PASSWORD
+              value: {{ .Values.langfuse.init.userPassword | quote }}
+          ports:
+            - containerPort: {{ .Values.langfuse.web.port }}
+          readinessProbe:
+            httpGet:
+              path: /api/public/health
+              port: {{ .Values.langfuse.web.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/public/health
+              port: {{ .Values.langfuse.web.port }}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse-web
+spec:
+  selector:
+    app: langfuse-web
+  ports:
+    - port: {{ .Values.langfuse.web.port }}
+      targetPort: {{ .Values.langfuse.web.port }}

@@ -32,6 +32,10 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        if settings.LANGFUSE_PUBLIC_KEY:
+            from langfuse import get_client
+
+            get_client().flush()
         await engine.dispose()
 
 

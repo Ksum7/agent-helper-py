@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
 
+from langchain_core.messages import AnyMessage
+from langchain_core.runnables import RunnableConfig
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agent.factory import create_chat_agent
@@ -82,9 +84,10 @@ IMPORTANT - Multi-request handling:
 
     agent = create_chat_agent(tools, system_prompt)
 
-    messages = [
+    messages: list[AnyMessage | dict[str, Any]] = [
         {"role": m.role, "content": m.content} for m in compressed
-    ] + [{"role": "user", "content": user_input}]
+    ]
+    messages.append({"role": "user", "content": user_input})
 
     log_ctx = {"userId": user_id, "sessionId": session_id, "historySize": len(history)}
 
@@ -94,7 +97,15 @@ IMPORTANT - Multi-request handling:
     finish_reason = "stop"
 
     try:
-        async for event in agent.astream_events({"messages": messages}, version="v2"):
+        stream_config: RunnableConfig = {
+            "metadata": {
+                "langfuse_session_id": session_id,
+                "langfuse_user_id": user_id,
+            }
+        }
+        async for event in agent.astream_events(
+            {"messages": messages}, version="v2", config=stream_config
+        ):
             kind: str = event.get("event", "")
 
             if kind == "on_tool_start":

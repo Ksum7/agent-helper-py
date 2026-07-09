@@ -2,6 +2,7 @@ from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 
 from src.config import settings
+from src.llm.callbacks import get_langfuse_handlers
 
 THINK_OPEN = "<think>"
 THINK_CLOSE = "</think>"
@@ -27,6 +28,7 @@ class LlmService:
             base_url=settings.LLM_URL,
             temperature=0.1,
             max_tokens=600,
+            callbacks=get_langfuse_handlers(),
         )
 
     async def summarize(self, text: str, max_words: int = 150) -> str:

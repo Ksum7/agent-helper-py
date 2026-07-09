@@ -12,3 +12,9 @@ spec:
           default: true
         exposedPort: 3000
         protocol: TCP
+      web3002:
+        port: 3002
+        expose:
+          default: true
+        exposedPort: 3002
+        protocol: TCP
