@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agent-helper
+description: Agent Helper — FastAPI + LangGraph personal assistant, local k3s deployment
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

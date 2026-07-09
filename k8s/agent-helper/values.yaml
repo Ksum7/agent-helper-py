@@ -1,0 +1,84 @@
+postgres:
+  image: postgres:16-alpine
+  user: postgres
+  password: postgres
+  database: agent_helper
+  storageSize: 5Gi
+
+redis:
+  image: redis:7-alpine
+  password: redis
+  storageSize: 1Gi
+
+qdrant:
+  image: qdrant/qdrant:latest
+  storageSize: 5Gi
+
+minio:
+  image: minio/minio:latest
+  rootUser: minioadmin
+  rootPassword: minioadmin
+  storageSize: 5Gi
+  bucket: agent-files
+
+app:
+  image: agent-helper:latest
+  imagePullPolicy: IfNotPresent
+  port: 8000
+  environment: development
+  corsOrigin: http://localhost:5173
+  jwtSecret: change-me-in-production
+  jwtExpiresDays: 7
+  searchApiKey: ""
+  qdrantUrl: http://qdrant:6333
+  sandboxUrl: http://sandbox:3001
+  llm:
+    url: http://vllm-llm:8000/v1
+    model: Qwen/Qwen3-14B-AWQ
+  embed:
+    url: http://vllm-embed:8000/v1
+    model: intfloat/e5-small-v2
+  rerank:
+    url: http://vllm-rerank:8000/v1
+    model: BAAI/bge-reranker-v2-m3
+
+sandbox:
+  image: agent-helper-sandbox:latest
+  imagePullPolicy: IfNotPresent
+  port: 3001
+  memoryLimit: 128Mi
+  cpuLimit: "500m"
+
+vllm:
+  image: vllm/vllm-openai:latest
+  hfToken: ""
+  cacheStagingHostPath: /mnt/c/Users/Xam/vllm-cache-staging
+  llm:
+    storageSize: 15Gi
+    stagingSubPath: llm
+    args:
+      - "Qwen/Qwen3-14B-AWQ"
+      - "--max-model-len"
+      - "8192"
+      - "--dtype"
+      - "auto"
+      - "--enable-auto-tool-choice"
+      - "--tool-call-parser"
+      - "hermes"
+      - "--enforce-eager"
+  embed:
+    storageSize: 2Gi
+    stagingSubPath: embed
+    args:
+      - "--model"
+      - "intfloat/e5-small-v2"
+      - "--dtype"
+      - "auto"
+  rerank:
+    storageSize: 5Gi
+    stagingSubPath: rerank
+    args:
+      - "--model"
+      - "BAAI/bge-reranker-v2-m3"
+      - "--dtype"
+      - "auto"

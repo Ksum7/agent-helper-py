@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sandbox
+  labels:
+    {{- include "agent-helper.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sandbox
+  template:
+    metadata:
+      labels:
+        app: sandbox
+    spec:
+      containers:
+        - name: sandbox
+          image: {{ .Values.sandbox.image }}
+          imagePullPolicy: {{ .Values.sandbox.imagePullPolicy }}
+          ports:
+            - containerPort: {{ .Values.sandbox.port }}
+          resources:
+            limits:
+              memory: {{ .Values.sandbox.memoryLimit }}
+              cpu: {{ .Values.sandbox.cpuLimit | quote }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.sandbox.port }}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.sandbox.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sandbox
+spec:
+  selector:
+    app: sandbox
+  ports:
+    - port: {{ .Values.sandbox.port }}
+      targetPort: {{ .Values.sandbox.port }}

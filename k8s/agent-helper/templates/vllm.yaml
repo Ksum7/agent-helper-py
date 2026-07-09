@@ -1,0 +1,104 @@
+{{- range $name, $svc := dict "vllm-llm" .Values.vllm.llm "vllm-embed" .Values.vllm.embed "vllm-rerank" .Values.vllm.rerank }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-cache
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ $svc.storageSize }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "agent-helper.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+    spec:
+      runtimeClassName: nvidia
+      initContainers:
+        - name: seed-cache
+          image: busybox
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              if [ -z "$(ls -A /cache)" ]; then
+                echo "Cache empty, seeding from staging...";
+                cp -a /staging/. /cache/;
+              else
+                echo "Cache already populated, skipping seed";
+              fi
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+            - name: staging
+              mountPath: /staging
+              readOnly: true
+      containers:
+        - name: {{ $name }}
+          image: {{ $.Values.vllm.image }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: HF_TOKEN
+              value: {{ $.Values.vllm.hfToken | quote }}
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: HF_HUB_OFFLINE
+              value: "1"
+            - name: TRANSFORMERS_OFFLINE
+              value: "1"
+          args:
+            {{- range $svc.args }}
+            - {{ . | quote }}
+            {{- end }}
+          ports:
+            - containerPort: 8000
+          volumeMounts:
+            - name: cache
+              mountPath: /root/.cache/huggingface
+          readinessProbe:
+            httpGet:
+              path: /v1/models
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /v1/models
+              port: 8000
+            initialDelaySeconds: 60
+            periodSeconds: 20
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: {{ $name }}-cache
+        - name: staging
+          hostPath:
+            path: {{ $.Values.vllm.cacheStagingHostPath }}/{{ $svc.stagingSubPath }}
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app: {{ $name }}
+  ports:
+    - port: 8000
+      targetPort: 8000
+{{- end }}
