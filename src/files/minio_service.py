@@ -1,3 +1,4 @@
+import asyncio
 import io
 import logging
 
@@ -21,15 +22,17 @@ class MinioService:
 
     async def ensure_bucket(self) -> None:
         try:
-            if not self._client.bucket_exists(self._bucket):
-                self._client.make_bucket(self._bucket)
+            exists = await asyncio.to_thread(self._client.bucket_exists, self._bucket)
+            if not exists:
+                await asyncio.to_thread(self._client.make_bucket, self._bucket)
                 logger.info("Created MinIO bucket: %s", self._bucket)
         except S3Error as exc:
             logger.error("MinIO bucket init error: %s", exc)
             raise
 
-    def upload(self, key: str, content: bytes, mime_type: str) -> str:
-        self._client.put_object(
+    async def upload(self, key: str, content: bytes, mime_type: str) -> str:
+        await asyncio.to_thread(
+            self._client.put_object,
             self._bucket,
             key,
             io.BytesIO(content),
@@ -38,20 +41,23 @@ class MinioService:
         )
         return key
 
-    def get_bytes(self, key: str) -> bytes:
-        response = self._client.get_object(self._bucket, key)
-        try:
-            return response.read()
-        finally:
-            response.close()
-            response.release_conn()
+    async def get_bytes(self, key: str) -> bytes:
+        def _read() -> bytes:
+            response = self._client.get_object(self._bucket, key)
+            try:
+                return response.read()
+            finally:
+                response.close()
+                response.release_conn()
 
-    def get_content_type(self, key: str) -> str:
-        stat = self._client.stat_object(self._bucket, key)
+        return await asyncio.to_thread(_read)
+
+    async def get_content_type(self, key: str) -> str:
+        stat = await asyncio.to_thread(self._client.stat_object, self._bucket, key)
         return stat.content_type or "application/octet-stream"
 
-    def delete(self, key: str) -> None:
-        self._client.remove_object(self._bucket, key)
+    async def delete(self, key: str) -> None:
+        await asyncio.to_thread(self._client.remove_object, self._bucket, key)
 
 
 minio_service = MinioService()

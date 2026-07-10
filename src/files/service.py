@@ -23,7 +23,7 @@ async def upload_file(
     db: AsyncSession,
 ) -> FileRecord:
     key = f"{user_id}/{uuid.uuid4()}-{filename}"
-    minio_service.upload(key, content, mime_type)
+    await minio_service.upload(key, content, mime_type)
 
     record = FileRecord(
         user_id=user_id,
@@ -67,7 +67,7 @@ async def get_file_bytes(user_id: str, file_id: str, db: AsyncSession) -> tuple[
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
-    content = minio_service.get_bytes(record.minio_key)
+    content = await minio_service.get_bytes(record.minio_key)
     return record, content
 
 
@@ -110,7 +110,7 @@ async def delete_file(user_id: str, file_id: str, db: AsyncSession) -> None:
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
-    minio_service.delete(record.minio_key)
+    await minio_service.delete(record.minio_key)
     if record.qdrant_id:
         await qdrant_service.delete_by_file_id(record.id)
     await db.delete(record)
